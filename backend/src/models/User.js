@@ -5,6 +5,7 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 100 },
   email: { type: String, required: true, trim: true, lowercase: true, maxlength: 254, unique: true },
   passwordHash: { type: String, select: false, minlength: 50 },
+  googleSubject: { type: String, select: false, sparse: true, unique: true },
   role: { type: String, required: true, enum: ['owner', 'customer'], index: true },
   businessName: { type: String, trim: true, maxlength: 120 },
   wishlist: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }], default: [] },

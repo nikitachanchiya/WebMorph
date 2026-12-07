@@ -4,6 +4,7 @@ import rateLimit from 'express-rate-limit'
 import User from '../models/User.js'
 import { authCookieName, clearAuthCookie, issueAuthCookie, requireAuth, verifiedAuthSubject } from '../middleware/auth.js'
 import { clearCommandContext } from '../commands/contextStore.js'
+import { authenticateGoogleCustomer } from '../services/googleAuth.js'
 
 const router = Router()
 router.use((_request, response, next) => {
@@ -30,7 +31,7 @@ router.post('/register', registerLimiter, async (request, response, next) => {
   if (!passwordPattern.test(password)) return response.status(400).json({ error: 'Password must be 12–128 characters and include lowercase, uppercase, a number, and a symbol.' })
 
   try {
-    const existing = await User.findOne({ email }).select('_id')
+    const existing = await User.findOne({ email }).collation({ locale: 'en', strength: 2 }).select('_id')
     if (existing) return response.status(409).json({ error: 'An account with that email already exists.' })
 
     const passwordHash = await bcrypt.hash(password, 12)
@@ -40,6 +41,25 @@ router.post('/register', registerLimiter, async (request, response, next) => {
     issueAuthCookie(response, user._id)
     return response.status(201).json({ user: safeUser(user) })
   } catch (error) {
+    if (error.code === 11000) return response.status(409).json({ error: 'An account with that email already exists.' })
+    return next(error)
+  }
+})
+
+router.post('/google', loginLimiter, async (request, response, next) => {
+  const credential = typeof request.body?.credential === 'string' ? request.body.credential : ''
+  if (!credential || credential.length > 8192) return response.status(400).json({ error: 'A valid Google credential is required.' })
+
+  try {
+    const user = await authenticateGoogleCustomer(credential)
+    clearCommandContext(user._id)
+    issueAuthCookie(response, user._id)
+    return response.json({ user: safeUser(user) })
+  } catch (error) {
+    if (error.code === 'GOOGLE_INVALID_CREDENTIAL') return response.status(401).json({ error: 'Google sign-in could not be verified. Please try again.' })
+    if (error.code === 'GOOGLE_EMAIL_UNVERIFIED') return response.status(403).json({ error: 'Your Google account must have a verified email address.' })
+    if (error.code === 'ACCOUNT_LINK_REQUIRED') return response.status(409).json({ error: 'An account with this email already exists. Sign in with your password; Google sign-in has not been linked to this account.' })
+    if (error.code === 'ACCOUNT_UNAVAILABLE') return response.status(403).json({ error: 'This account cannot sign in with Google.' })
     if (error.code === 11000) return response.status(409).json({ error: 'An account with that email already exists.' })
     return next(error)
   }
