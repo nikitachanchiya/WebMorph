@@ -31,6 +31,13 @@ export function AuthProvider({ children }) {
     return registeredUser
   }
 
+  const googleLogin = async credential => {
+    setAuthError('')
+    const { user: authenticatedUser } = await apiRequest('/api/auth/google', { method: 'POST', body: { credential } })
+    setUser(authenticatedUser)
+    return authenticatedUser
+  }
+
   const logout = async () => {
     try { await apiRequest('/api/auth/logout', { method: 'POST', body: {} }) }
     finally { setUser(null); setAuthError('') }
@@ -38,7 +45,7 @@ export function AuthProvider({ children }) {
 
   const updateUser = updated => setUser(current => current ? { ...current, ...updated } : current)
 
-  const value = useMemo(() => ({ user, loading, authError, login, register, logout, updateUser }), [user, loading, authError])
+  const value = useMemo(() => ({ user, loading, authError, login, register, googleLogin, logout, updateUser }), [user, loading, authError])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
