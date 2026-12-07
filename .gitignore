@@ -1,0 +1,10 @@
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Node dependencies and generated output
+node_modules/
+dist/
+coverage/
+npm-debug.log*
